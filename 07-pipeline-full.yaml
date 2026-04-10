@@ -1,0 +1,106 @@
+##############################################################
+# Pipeline: build-scan-deploy (Phase 3 확장)
+# git-clone → kaniko-build → trivy-scan → update-gitops
+# 마지막 단계에서 GitOps repo를 업데이트하면
+# Argo CD가 자동으로 배포를 트리거
+##############################################################
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: build-scan-deploy
+  namespace: cicd-builds
+spec:
+  params:
+    - name: repo-url
+      type: string
+      description: 앱 소스 Git 저장소 URL
+    - name: revision
+      type: string
+      default: main
+    - name: image
+      type: string
+      default: "harbor.harbor.svc.cluster.local/cicd/sample-app"
+    - name: image-tag
+      type: string
+      default: latest
+    - name: gitops-repo-url
+      type: string
+      default: "https://github.com/leesean2/sample-app-deploy.git"
+
+  workspaces:
+    - name: shared-workspace
+      description: Tasks 간 소스 코드 공유
+    - name: docker-credentials
+      description: Harbor 레지스트리 인증
+    - name: gitops-workspace
+      description: GitOps repo 업데이트용 workspace
+
+  tasks:
+    #----------------------------------------------------------
+    # 1단계: Git Clone (소스 코드)
+    #----------------------------------------------------------
+    - name: fetch-source
+      taskRef:
+        name: git-clone
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+      params:
+        - name: repo-url
+          value: $(params.repo-url)
+        - name: revision
+          value: $(params.revision)
+
+    #----------------------------------------------------------
+    # 2단계: Kaniko Build & Push to Harbor
+    #----------------------------------------------------------
+    - name: build-push
+      taskRef:
+        name: kaniko-build
+      runAfter:
+        - fetch-source
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+        - name: dockerconfig
+          workspace: docker-credentials
+      params:
+        - name: image
+          value: $(params.image)
+        - name: image-tag
+          value: $(params.image-tag)
+
+    #----------------------------------------------------------
+    # 3단계: Trivy 취약점 스캔 확인
+    #----------------------------------------------------------
+    - name: scan-image
+      taskRef:
+        name: trivy-scan-check
+      runAfter:
+        - build-push
+      params:
+        - name: project
+          value: cicd
+        - name: repository
+          value: sample-app
+        - name: tag
+          value: $(params.image-tag)
+        - name: fail-on-critical
+          value: "false"
+
+    #----------------------------------------------------------
+    # 4단계: GitOps Repo 업데이트 → Argo CD 자동 배포 트리거
+    #----------------------------------------------------------
+    - name: update-deploy
+      taskRef:
+        name: update-gitops-repo
+      runAfter:
+        - scan-image
+      workspaces:
+        - name: source
+          workspace: gitops-workspace
+      params:
+        - name: gitops-repo-url
+          value: $(params.gitops-repo-url)
+        - name: image-tag
+          value: $(params.image-tag)

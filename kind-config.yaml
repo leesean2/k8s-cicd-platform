@@ -1,0 +1,33 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: cicd-platform
+nodes:
+  - role: control-plane
+    kubeadmConfigPatches:
+      - |
+        kind: InitConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "ingress-ready=true"
+    extraPortMappings:
+      # Harbor HTTP (NodePort 30080)
+      - containerPort: 30080
+        hostPort: 30080
+        protocol: TCP
+      # Tekton Dashboard (NodePort 30097)
+      - containerPort: 30097
+        hostPort: 30097
+        protocol: TCP
+      # Argo CD HTTP (NodePort 30090)
+      - containerPort: 30090
+        hostPort: 30090
+        protocol: TCP
+  - role: worker
+    labels:
+      node-role: workload
+  - role: worker
+    labels:
+      node-role: workload
+# 3-node cluster: 1 control-plane + 2 workers
+# Workers handle build pods (Tekton) and app deployments
+# Control-plane runs Harbor, Argo CD, Tekton controllers

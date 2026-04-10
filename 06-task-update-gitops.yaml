@@ -1,0 +1,54 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: update-gitops-repo
+  namespace: cicd-builds
+spec:
+  params:
+    - name: gitops-repo-url
+      type: string
+      description: "GitOps 매니페스트 저장소 URL"
+      default: "https://github.com/leesean2/sample-app-deploy.git"
+    - name: image-tag
+      type: string
+      description: "새로운 이미지 태그"
+    - name: git-user-name
+      type: string
+      default: "tekton-bot"
+    - name: git-user-email
+      type: string
+      default: "tekton-bot@cicd-platform.local"
+  workspaces:
+    - name: source
+      description: GitOps repo 클론용 workspace
+  steps:
+    - name: update-and-push
+      image: alpine/git:2.43.0
+      script: |
+        #!/bin/sh
+        set -ex
+
+        cd $(workspaces.source.path)
+        git clone "$(params.gitops-repo-url)" gitops
+        cd gitops
+
+        git config user.name "$(params.git-user-name)"
+        git config user.email "$(params.git-user-email)"
+
+        sed -i "s/newTag: .*/newTag: $(params.image-tag)/" kustomization.yaml
+
+        echo "=== Updated kustomization.yaml ==="
+        cat kustomization.yaml
+
+        if git diff --quiet; then
+          echo "No changes to commit"
+        else
+          git add kustomization.yaml
+          git commit -m "chore: update sample-app image to $(params.image-tag)
+
+        Automated by Tekton Pipeline
+        Build timestamp: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+          git push origin main
+          echo "GitOps repo updated! Argo CD will auto-sync."
+        fi

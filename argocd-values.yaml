@@ -1,0 +1,63 @@
+# Argo CD Helm values for kind (development)
+# Chart: argo/argo-cd
+
+# 개발 환경: HA 비활성화 (리소스 절약)
+controller:
+  replicas: 1
+  resources:
+    requests:
+      memory: 256Mi
+      cpu: 100m
+
+server:
+  replicas: 1
+  resources:
+    requests:
+      memory: 128Mi
+      cpu: 50m
+  # NodePort로 외부 접근
+  service:
+    type: NodePort
+    nodePortHttp: 30090
+    nodePortHttps: 30091
+  # Insecure mode (TLS termination 불필요)
+  extraArgs:
+    - --insecure
+
+repoServer:
+  replicas: 1
+  resources:
+    requests:
+      memory: 128Mi
+      cpu: 50m
+
+redis:
+  resources:
+    requests:
+      memory: 64Mi
+      cpu: 50m
+
+# Dex (SSO) 비활성화 - 개발 환경
+dex:
+  enabled: false
+
+# ApplicationSet 컨트롤러
+applicationSet:
+  replicas: 1
+  resources:
+    requests:
+      memory: 64Mi
+      cpu: 50m
+
+# Notifications 컨트롤러 (나중에 Slack 연동 등)
+notifications:
+  enabled: true
+  resources:
+    requests:
+      memory: 64Mi
+      cpu: 50m
+
+configs:
+  params:
+    # Insecure mode for kind
+    server.insecure: true

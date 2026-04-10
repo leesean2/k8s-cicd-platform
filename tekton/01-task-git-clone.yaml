@@ -1,0 +1,28 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: git-clone
+  namespace: cicd-builds
+spec:
+  params:
+    - name: repo-url
+      type: string
+      description: Git 저장소 URL
+    - name: revision
+      type: string
+      description: 브랜치 또는 커밋
+      default: main
+  workspaces:
+    - name: source
+      description: 소스 코드가 클론될 workspace
+  steps:
+    - name: clone
+      image: alpine/git:2.43.0
+      script: |
+        #!/bin/sh
+        set -ex
+        echo "Cloning $(params.repo-url) @ $(params.revision)"
+        git clone --depth 1 --branch "$(params.revision)" \
+          "$(params.repo-url)" $(workspaces.source.path)/src
+        echo "Clone complete:"
+        ls -la $(workspaces.source.path)/src

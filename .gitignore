@@ -1,0 +1,17 @@
+# Cosign private key (절대 push 금지)
+cosign-keys/cosign.key
+
+# Zone.Identifier (Windows 다운로드 메타데이터)
+*:Zone.Identifier
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Temp
+*.tmp
+*.swp

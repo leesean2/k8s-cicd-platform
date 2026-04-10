@@ -1,0 +1,71 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: trivy-scan-check
+  namespace: cicd-builds
+spec:
+  params:
+    - name: project
+      type: string
+      default: cicd
+    - name: repository
+      type: string
+      default: sample-app
+    - name: tag
+      type: string
+      default: latest
+    - name: harbor-url
+      type: string
+      default: "http://harbor.harbor.svc.cluster.local"
+    - name: fail-on-critical
+      type: string
+      default: "true"
+  steps:
+    - name: wait-for-scan
+      image: curlimages/curl:8.5.0
+      script: |
+        #!/bin/sh
+        set -e
+        HARBOR_URL="$(params.harbor-url)"
+        PROJECT="$(params.project)"
+        REPO="$(params.repository)"
+        TAG="$(params.tag)"
+
+        echo "Waiting for Harbor Trivy scan to complete..."
+        echo "Image: ${PROJECT}/${REPO}:${TAG}"
+
+        for i in $(seq 1 30); do
+          SCAN_STATUS=$(curl -sf -u admin:Harbor12345 \
+            "${HARBOR_URL}/api/v2.0/projects/${PROJECT}/repositories/${REPO}/artifacts/${TAG}?with_scan_overview=true" \
+            2>/dev/null | grep -o '"scan_status":"[^"]*"' | head -1 | cut -d'"' -f4)
+
+          if [ "$SCAN_STATUS" = "Success" ]; then
+            echo "Scan completed!"
+            break
+          fi
+
+          echo "  Scan status: ${SCAN_STATUS:-pending} (attempt $i/30)"
+          sleep 10
+        done
+
+        echo ""
+        echo "=============================="
+        echo " Vulnerability Scan Results"
+        echo "=============================="
+
+        RESULT=$(curl -sf -u admin:Harbor12345 \
+          "${HARBOR_URL}/api/v2.0/projects/${PROJECT}/repositories/${REPO}/artifacts/${TAG}?with_scan_overview=true")
+
+        echo "$RESULT" | grep -o '"summary":{[^}]*}' || echo "No summary available"
+
+        if [ "$(params.fail-on-critical)" = "true" ]; then
+          CRITICAL=$(echo "$RESULT" | grep -o '"Critical":[0-9]*' | cut -d: -f2)
+          if [ -n "$CRITICAL" ] && [ "$CRITICAL" -gt 0 ]; then
+            echo ""
+            echo "FAILED: Found $CRITICAL CRITICAL vulnerabilities!"
+            exit 1
+          fi
+        fi
+
+        echo ""
+        echo "Scan passed!"

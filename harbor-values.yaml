@@ -1,0 +1,85 @@
+# Harbor Helm values for kind (development)
+# Chart: harbor/harbor
+
+expose:
+  type: nodePort
+  tls:
+    enabled: false          # kind 개발 환경에서는 TLS 비활성화
+  nodePort:
+    ports:
+      http:
+        nodePort: 30080
+
+externalURL: http://localhost:30080
+
+# 개발 환경이므로 리소스 최소화
+persistence:
+  enabled: true
+  persistentVolumeClaim:
+    registry:
+      size: 5Gi
+    database:
+      size: 1Gi
+    redis:
+      size: 1Gi
+    trivy:
+      size: 2Gi
+
+# Harbor 관리자 비밀번호
+harborAdminPassword: "Harbor12345"
+
+# Trivy 취약점 스캐너 활성화
+trivy:
+  enabled: true
+
+# 개발 환경 리소스 제한
+nginx:
+  resources:
+    requests:
+      memory: 128Mi
+      cpu: 50m
+
+core:
+  resources:
+    requests:
+      memory: 256Mi
+      cpu: 100m
+
+registry:
+  resources:
+    requests:
+      memory: 256Mi
+      cpu: 100m
+
+database:
+  internal:
+    resources:
+      requests:
+        memory: 256Mi
+        cpu: 100m
+
+redis:
+  internal:
+    resources:
+      requests:
+        memory: 128Mi
+        cpu: 50m
+
+trivy:
+  resources:
+    requests:
+      memory: 256Mi
+      cpu: 100m
+
+# 메트릭 활성화 (나중에 Prometheus 연동용)
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: false   # 일단 비활성화, 나중에 켜기
+
+# Trivy 어댑터 이미지 버전 명시적 고정
+# v0.69.3: 공급망 침해(v0.69.4~6) 이전 마지막 안전 버전
+trivy:
+  image:
+    repository: goharbor/trivy-adapter-photon
+    tag: v2.14.3

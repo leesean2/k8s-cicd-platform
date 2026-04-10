@@ -1,0 +1,38 @@
+##############################################################
+# Argo CD Application: sample-app
+# GitOps repo를 watch하고 클러스터에 자동 동기화
+##############################################################
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sample-app
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+
+  source:
+    # GitOps 매니페스트 저장소
+    repoURL: https://github.com/leesean2/sample-app-deploy.git
+    targetRevision: main
+    path: .
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: sample-app
+
+  syncPolicy:
+    automated:
+      # Git 변경 시 자동 동기화
+      selfHeal: true      # 클러스터 드리프트 자동 교정
+      prune: true          # Git에서 삭제된 리소스는 클러스터에서도 삭제
+    syncOptions:
+      - CreateNamespace=true
+      - PrunePropagationPolicy=foreground
+    retry:
+      limit: 3
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

@@ -1,0 +1,33 @@
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: build-and-scan-run-
+  namespace: cicd-builds
+spec:
+  pipelineRef:
+    name: build-and-scan
+  params:
+    - name: repo-url
+      value: "https://github.com/leesean2/sample-app.git"
+    - name: revision
+      value: main
+    - name: image
+      value: "harbor.harbor.svc.cluster.local/cicd/sample-app"
+    - name: image-tag
+      value: "v1.0.0"
+  workspaces:
+    - name: shared-workspace
+      volumeClaimTemplate:
+        spec:
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 1Gi
+    - name: docker-credentials
+      secret:
+        secretName: harbor-docker-config
+  taskRunTemplate:
+    serviceAccountName: tekton-build-sa
+  timeouts:
+    pipeline: 30m
